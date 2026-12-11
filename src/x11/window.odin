@@ -244,7 +244,7 @@ open :: proc(
 		)
 	}
 	window.wm_delete = xlib.InternAtom(display, "WM_DELETE_WINDOW", false)
-	if window.wm_delete == 0 || xlib.SetWMProtocols(display, window.id, &window.wm_delete, 1) == .Success {
+	if window.wm_delete == 0 || !xlib.SetWMProtocols(display, window.id, &window.wm_delete, 1) {
 		close(&window)
 		return window, .WM_Protocol
 	}
@@ -298,7 +298,7 @@ map_and_settle :: proc(window: ^Window) {
 		_ = posix.poll(&connection, 1, 10)
 	}
 	attributes: xlib.XWindowAttributes
-	if xlib.GetWindowAttributes(window.display, window.id, &attributes) != 0 {
+	if xlib.GetWindowAttributes(window.display, window.id, &attributes) {
 		window.width = max(1, int(attributes.width))
 		window.height = max(1, int(attributes.height))
 		window.notified_width = window.width
@@ -665,7 +665,7 @@ receive_selection :: proc(window: ^Window, event: ^xlib.XSelectionEvent) -> bool
 	actual_type: xlib.Atom
 	actual_format: i32
 	item_count, bytes_after: uint
-	property: rawptr
+	property: [^]u8
 	status := xlib.GetWindowProperty(
 		window.display,
 		window.id,
@@ -756,7 +756,7 @@ receive_selection_chunk :: proc(window: ^Window, event: ^xlib.XPropertyEvent) ->
 	actual_type: xlib.Atom
 	actual_format: i32
 	item_count, bytes_after: uint
-	property: rawptr
+	property: [^]u8
 	status := xlib.GetWindowProperty(
 		window.display,
 		window.id,

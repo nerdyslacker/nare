@@ -64,7 +64,7 @@ hide_top_level :: proc(window: ^Window) {
 	window.pending_focus = false
 	if window.previous_focus != 0 {
 		attributes: xlib.XWindowAttributes
-		if xlib.GetWindowAttributes(window.display, window.previous_focus, &attributes) != 0 && attributes.map_state == .IsViewable {
+		if xlib.GetWindowAttributes(window.display, window.previous_focus, &attributes) && attributes.map_state == .IsViewable {
 			request_window_activation(window, window.previous_focus)
 		}
 	}
@@ -81,7 +81,7 @@ focus_within :: proc(window: ^Window) -> bool {
 		root, parent: xlib.Window
 		children: [^]xlib.Window
 		count: u32
-		if xlib.QueryTree(window.display, focused, &root, &parent, &children, &count) != .Success do return false
+		if !xlib.QueryTree(window.display, focused, &root, &parent, &children, &count) do return false
 		if children != nil do xlib.Free(children)
 		if parent == window.id do return true
 		if parent == 0 || parent == focused || parent == root do return false
@@ -102,16 +102,15 @@ focused_window_is_override_redirect :: proc(window: ^Window) -> bool {
 	xlib.GetInputFocus(window.display, &focused, &revert)
 	if focused == 0 || focused == window.id do return false
 	attributes: xlib.XWindowAttributes
-	return xlib.GetWindowAttributes(window.display, focused, &attributes) != 0 && attributes.override_redirect == true
+	return bool(xlib.GetWindowAttributes(window.display, focused, &attributes) && attributes.override_redirect)
 }
 
 pointer_button_down :: proc(window: ^Window) -> bool {
 	root, child: xlib.Window
 	root_x, root_y, x, y: i32
-	mask: xlib.KeyMask
-	if xlib.QueryPointer(window.display, window.id, &root, &child, &root_x, &root_y, &x, &y, &mask) == false do return false
-	buttons := transmute(xlib.InputMask)mask
-	return .Button1Mask in buttons || .Button2Mask in buttons || .Button3Mask in buttons
+	mask: xlib.InputMask
+	if !xlib.QueryPointer(window.display, window.id, &root, &child, &root_x, &root_y, &x, &y, &mask) do return false
+	return .Button1Mask in mask || .Button2Mask in mask || .Button3Mask in mask
 }
 
 focus_child :: proc(child: ^Window) {
@@ -129,7 +128,7 @@ focus_window :: proc(window: ^Window) {
 window_is_viewable :: proc(window: ^Window) -> bool {
 	if window == nil || window.display == nil || window.id == 0 do return false
 	attributes: xlib.XWindowAttributes
-	return xlib.GetWindowAttributes(window.display, window.id, &attributes) != 0 && attributes.map_state == .IsViewable
+	return bool(xlib.GetWindowAttributes(window.display, window.id, &attributes) && attributes.map_state == .IsViewable)
 }
 
 set_surface_colors :: proc(window: ^Window, background, border: u32, border_width: int = 0, clear: bool = true) {

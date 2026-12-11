@@ -339,7 +339,7 @@ selected_monitor :: proc(window: ^x11.Window, selector: string) -> Rect {
 	pointer_x, pointer_y: i32
 	root_return, child: xlib.Window
 	local_x, local_y: i32
-	mask: xlib.KeyMask
+	mask: xlib.InputMask
 	pointer_known := xlib.QueryPointer(window.display, root, &root_return, &child, &pointer_x, &pointer_y, &local_x, &local_y, &mask)
 	first: Rect
 	primary: Rect
@@ -431,7 +431,7 @@ collect_work_area_reservations :: proc(
 	root_return, parent_return: xlib.Window
 	children: [^]xlib.Window
 	child_count: u32
-	if xlib.QueryTree(display, parent, &root_return, &parent_return, &children, &child_count) != .Success {
+	if !xlib.QueryTree(display, parent, &root_return, &parent_return, &children, &child_count) {
 		return area, false
 	}
 	defer if children != nil do xlib.Free(children)
@@ -465,7 +465,7 @@ collect_client_work_area_reservations :: proc(
 	actual: xlib.Atom
 	format: i32
 	count, after: uint
-	data: rawptr
+	data: [^]u8
 	if xlib.GetWindowProperty(display, root, clients_atom, 0, 65536, false, xlib.AnyPropertyType, &actual, &format, &count, &after, &data) != 0 || data == nil {
 		return area, false
 	}
@@ -514,7 +514,7 @@ window_has_cardinal_property :: proc(display: ^xlib.Display, window: xlib.Window
 	actual: xlib.Atom
 	format: i32
 	count, after: uint
-	data: rawptr
+	data: [^]u8
 	if xlib.GetWindowProperty(display, window, property, 0, int(minimum_count), false, xlib.XA_CARDINAL, &actual, &format, &count, &after, &data) != 0 || data == nil {
 		return false
 	}
@@ -526,7 +526,7 @@ window_has_atom :: proc(display: ^xlib.Display, window: xlib.Window, property, e
 	actual: xlib.Atom
 	format: i32
 	count, after: uint
-	data: rawptr
+	data: [^]u8
 	if xlib.GetWindowProperty(display, window, property, 0, 32, false, xlib.XA_ATOM, &actual, &format, &count, &after, &data) != 0 || data == nil {
 		return false
 	}
@@ -541,7 +541,7 @@ window_has_atom :: proc(display: ^xlib.Display, window: xlib.Window, property, e
 
 root_window_geometry :: proc(display: ^xlib.Display, root, window: xlib.Window) -> (Rect, bool) {
 	attributes: xlib.XWindowAttributes
-	if xlib.GetWindowAttributes(display, window, &attributes) == 0 || attributes.map_state != .IsViewable {
+	if !xlib.GetWindowAttributes(display, window, &attributes) || attributes.map_state != .IsViewable {
 		return {}, false
 	}
 	x, y: i32
@@ -594,7 +594,7 @@ window_strut_partial :: proc(display: ^xlib.Display, window: xlib.Window, proper
 	actual: xlib.Atom
 	format: i32
 	count, after: uint
-	data: rawptr
+	data: [^]u8
 	if xlib.GetWindowProperty(display, window, property, 0, 12, false, xlib.XA_CARDINAL, &actual, &format, &count, &after, &data) != 0 || data == nil {
 		return {}, false
 	}
@@ -640,13 +640,13 @@ usable_area_from_workarea :: proc(window: ^x11.Window, monitor: Rect, root: xlib
 	if workarea_atom == 0 do return monitor
 	desktop := uint(0)
 	if desktop_atom != 0 {
-		actual: xlib.Atom; format: i32; count, after: uint; data: rawptr
+		actual: xlib.Atom; format: i32; count, after: uint; data: [^]u8
 		if xlib.GetWindowProperty(window.display, root, desktop_atom, 0, 1, false, xlib.XA_CARDINAL, &actual, &format, &count, &after, &data) == 0 && data != nil {
 			if format == 32 && count == 1 do desktop = ([^]uint)(data)[0]
 			xlib.Free(data)
 		}
 	}
-	actual: xlib.Atom; format: i32; count, after: uint; data: rawptr
+	actual: xlib.Atom; format: i32; count, after: uint; data: [^]u8
 	offset := int(desktop)*4
 	if xlib.GetWindowProperty(window.display, root, workarea_atom, int(offset), 4, false, xlib.XA_CARDINAL, &actual, &format, &count, &after, &data) != 0 || data == nil do return monitor
 	defer xlib.Free(data)

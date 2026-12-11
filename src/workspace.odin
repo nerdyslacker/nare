@@ -1773,7 +1773,7 @@ workspace_event :: proc(workspace: ^Workspace, event: x11.Event) -> bool {
 			return true
 		}
 		if local_mouse {
-			workspace_handle_selection_mouse(workspace, pane, mouse)
+			workspace_handle_selection_mouse(workspace, pane, mouse, event.timestamp)
 			if mouse.action == .Release && workspace.settings.window.copy_on_select do workspace_copy_selection(workspace, pane, .Clipboard)
 		} else {
 			encoded: [32]byte
@@ -2020,13 +2020,13 @@ workspace_rename_input :: proc(workspace: ^Workspace, event: x11.Event) {
 	}
 }
 
-workspace_handle_selection_mouse :: proc(workspace: ^Workspace, pane: ^Pane, event: keyboard.Mouse_Event) {
+workspace_handle_selection_mouse :: proc(workspace: ^Workspace, pane: ^Pane, event: keyboard.Mouse_Event, timestamp: u64) {
 	if event.button != 1 do return
 	screen := workspace_selection_screen(pane)
 	previous := pane.selection_state
 	position := vt.screen_position(screen, event.row-1, event.column-1)
 	switch event.action {
-	case .Press: selection.begin(&pane.selection_state, screen, position, vt.screen_cell_selectable(screen, position.row, position.column))
+	case .Press: selection.begin_click(&pane.selection_state, screen, position, timestamp, event.x, event.y, vt.screen_cell_selectable(screen, position.row, position.column))
 	case .Motion: selection.update(&pane.selection_state, screen, position)
 	case .Release:
 		selection.finish(&pane.selection_state, screen, position)

@@ -636,7 +636,7 @@ run :: proc(
 				}
 				if mode_closed do restore_window_title(window, terminal, base_title)
 				if local_mouse {
-					handle_selection_mouse(window, terminal, renderer, &selection_state, event.mouse)
+					handle_selection_mouse(window, terminal, renderer, &selection_state, event.mouse, event.timestamp)
 				} else {
 					encoded: [32]byte
 					data := keyboard.encode_mouse(event.mouse, terminal.modes.mouse_tracking, terminal.modes.mouse_sgr, encoded[:])
@@ -951,6 +951,7 @@ handle_selection_mouse :: proc(
 	renderer: ^drawing.Renderer,
 	state: ^selection.State,
 	event: keyboard.Mouse_Event,
+	timestamp: u64,
 ) {
 	if event.action == .Press && event.button == 2 {
 		x11.request_selection(window, .Primary)
@@ -961,7 +962,7 @@ handle_selection_mouse :: proc(
 	position := vt.screen_position(screen, event.row-1, event.column-1)
 	switch event.action {
 	case .Press:
-		selection.begin(state, screen, position)
+		selection.begin_click(state, screen, position, timestamp, event.x, event.y)
 	case .Motion:
 		selection.update(state, screen, position)
 	case .Release:

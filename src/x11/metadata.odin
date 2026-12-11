@@ -114,17 +114,17 @@ find_rule_window :: proc(display: ^xlib.Display, parent: xlib.Window, property: 
 	root, ignored_parent: xlib.Window
 	children: [^]xlib.Window
 	count: u32
-	if xlib.QueryTree(display, parent, &root, &ignored_parent, &children, &count) != .Success do return 0
+	if !xlib.QueryTree(display, parent, &root, &ignored_parent, &children, &count) do return 0
 	defer if children != nil do xlib.Free(children)
 	for index in 0..<int(count) {
 		candidate := children[index]
 		actual_type: xlib.Atom
 		actual_format: i32
 		items, remaining: uint
-		data: rawptr
+		data: [^]u8
 		status := xlib.GetWindowProperty(display, candidate, property, 0, MAX_RULE_IDENTITY_BYTES, false, xlib.AnyPropertyType, &actual_type, &actual_format, &items, &remaining, &data)
 		if status == 0 && data != nil {
-			matches := actual_format == 8 && int(items) == len(name) && string(([^]byte)(data)[:int(items)]) == name
+			matches := actual_format == 8 && int(items) == len(name) && string(data[:int(items)]) == name
 			xlib.Free(data)
 			if matches do return candidate
 		}
@@ -190,7 +190,7 @@ window_is_maximized_or_fullscreen :: proc(window: ^Window) -> bool {
 	actual: xlib.Atom
 	format: i32
 	count, after: uint
-	data: rawptr
+	data: [^]u8
 	if xlib.GetWindowProperty(
 		window.display, window.id, state_atom, 0, 32, false, xlib.XA_ATOM,
 		&actual, &format, &count, &after, &data,
